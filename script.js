@@ -36,6 +36,7 @@ const privateExportOptions = document.querySelector("#private-export-options");
 const privateExportNote = document.querySelector("#private-export-note");
 const privateExportScopeInputs = document.querySelectorAll('[name="private-export-scope"]');
 const copyButton = document.querySelector("#copy-button");
+const copyRecommendationsButton = document.querySelector("#copy-recommendations-button");
 const downloadButton = document.querySelector("#download-button");
 const signedOutAuth = document.querySelector("#signed-out-auth");
 const signedInAuth = document.querySelector("#signed-in-auth");
@@ -386,6 +387,7 @@ form.addEventListener("submit", handleFormSubmit);
 shareButton.addEventListener("click", shareResult);
 scoreCardButton.addEventListener("click", downloadScoreCard);
 copyButton.addEventListener("click", copyMarkdown);
+copyRecommendationsButton.addEventListener("click", copyRecommendations);
 downloadButton.addEventListener("click", downloadMarkdown);
 privateAuditButton.addEventListener("click", () => {
   setAccountMenu(false);
@@ -3327,6 +3329,31 @@ async function copyMarkdown() {
     showTemporaryButtonText(copyButton, "Copied!");
   } catch {
     showTemporaryButtonText(copyButton, "Copy failed", true);
+  }
+}
+
+/**
+ * copies the public audit scores and recommendations as Markdown
+ * @returns {Promise<void>} no return value
+ */
+async function copyRecommendations() {
+  if (!appState.user || appState.mode !== "public") return;
+  const profileScore = GitHubAudit.scoreProfile(appState.audits);
+  const completeness = getAuditCompleteness();
+  let note = "";
+  if (!profileScore.evaluated) note = describeMissingRepositories();
+  else if (completeness.state === "partial") note = describePartialScore(completeness.gaps);
+  try {
+    await navigator.clipboard.writeText(GitProfileShare.buildRecommendationsMarkdown({
+      username: appState.user.login,
+      profileScore,
+      recommendations: GitHubAudit.generateRecommendations(appState.audits),
+      repositories: appState.repositories,
+      note,
+    }));
+    showTemporaryButtonText(copyRecommendationsButton, "Copied!");
+  } catch {
+    showTemporaryButtonText(copyRecommendationsButton, "Copy failed", true);
   }
 }
 

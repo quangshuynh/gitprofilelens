@@ -48,7 +48,7 @@ Enter any GitHub username without signing in. The public audit:
 - Fetches every public repository owned by the account.
 - Calculates the public GitHub Profile Score and six explainable categories.
 - Audits names, descriptions, READMEs, topics, licenses, demos, and maintenance.
-- Ranks actionable portfolio recommendations.
+- Ranks actionable portfolio recommendations, and copies them with the category scores as Markdown.
 - Classifies each repository as a portfolio candidate, separately from its score.
 - Recommends a pinned repository set, and shows how it differs from the current pins.
 - Supports shareable `?user=USERNAME` links and downloadable score cards.
