@@ -69,5 +69,89 @@
     };
   }
 
-  return { buildScoreCardData, buildShareText, buildShareUrl };
+  /**
+   * escapes public text so Markdown shows it literally on one line
+   * @param {*} value text from the audit
+   * @returns {string} escaped text
+   */
+  function escapeMarkdown(value) {
+    return String(value ?? "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/[\\`*_{}[\]()#+!|<>~&]/g, "\\$&");
+  }
+
+  /**
+   * links a repository name to its public page
+   * @param {Object} repository normalized public repository
+   * @returns {string} Markdown link, or the plain name when the URL is missing
+   */
+  function formatRepositoryLink(repository) {
+    const name = escapeMarkdown(repository.name);
+    return /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(repository.url ?? "")
+      ? `[${name}](${repository.url})`
+      : `${name} (link unavailable)`;
+  }
+
+  /**
+   * builds a Markdown summary of the public audit recommendations
+   *
+   * Only repositories in the given list that are not marked private are named. A
+   * recommendation about any other repository is left out.
+   *
+   * @param {Object} report public audit result
+   * @param {string} report.username analyzed GitHub username
+   * @param {Object} report.profileScore calculated overall and category scores
+   * @param {Array<Object>} report.recommendations ranked recommendations
+   * @param {Array<Object>} report.repositories normalized public repositories
+   * @param {string} report.note what is missing from an incomplete audit, if anything
+   * @param {string} productUrl canonical product origin
+   * @returns {string} Markdown summary
+   */
+  function buildRecommendationsMarkdown({ username, profileScore, recommendations, repositories, note = "" }, productUrl = PRODUCT_URL) {
+    const publicRepositories = new Map(
+      repositories.filter((repository) => repository.private !== true).map((repository) => [repository.name, repository])
+    );
+    const lines = [`# GitProfileLens recommendations for @${escapeMarkdown(username)}`, ""];
+    if (note) lines.push(`> ${escapeMarkdown(note)}`, "");
+
+    lines.push("## Scores", "");
+    if (profileScore.evaluated) {
+      lines.push("| Category | Score |", "| --- | --- |", `| **Overall** | ${profileScore.overall}/100 |`);
+      for (const [key, label] of Object.entries(CATEGORY_LABELS)) {
+        const score = profileScore.categories[key];
+        lines.push(`| ${label} | ${Number.isFinite(score) ? `${score}/100` : "Not available"} |`);
+      }
+    } else {
+      lines.push("Not scored: there is no public repository evidence.");
+    }
+
+    lines.push("", "## Highest-impact improvements", "");
+    const items = recommendations
+      .map((recommendation) => ({
+        ...recommendation,
+        links: recommendation.repositories
+          .filter((name) => publicRepositories.has(name))
+          .map((name) => formatRepositoryLink(publicRepositories.get(name))),
+      }))
+      .filter((recommendation) => recommendation.links.length > 0);
+
+    if (!profileScore.evaluated) {
+      lines.push("No recommendations: there is no public repository evidence to base them on.");
+    } else if (items.length === 0) {
+      lines.push("No high-impact issues were detected in the public repository data.");
+    }
+    items.forEach((item, index) => {
+      lines.push(
+        `${index + 1}. **${escapeMarkdown(item.category)}** (${escapeMarkdown(item.severity)}): ${escapeMarkdown(item.reason)}`,
+        `   - Action: ${escapeMarkdown(item.action)}`,
+        `   - Repositories: ${item.links.join(", ")}`
+      );
+    });
+
+    lines.push("", `Audit: ${buildShareUrl(username, productUrl)}`, "");
+    return lines.join("\n");
+  }
+
+  return { buildRecommendationsMarkdown, buildScoreCardData, buildShareText, buildShareUrl };
 });

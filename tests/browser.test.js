@@ -369,6 +369,47 @@ test("sharing uses the dynamic score and opens anonymously from its URL", { skip
   }
 });
 
+test("public recommendations can be copied as Markdown with the keyboard", { skip: !chromePath }, async () => {
+  const browser = await chromium.launch({ executablePath: chromePath, headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 375, height: 800 } });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText: async (text) => { window.__copiedRecommendations = text; } },
+      });
+    });
+    await mockGithubRequests(page);
+    await page.goto(`${baseUrl}/?user=example`);
+    await page.locator("#result-section").waitFor({ state: "visible" });
+
+    const button = page.getByRole("button", { name: "Copy recommendations" });
+    await button.focus();
+    await button.press("Enter");
+    await page.locator("#copy-recommendations-button", { hasText: "Copied!" }).waitFor();
+    assert.equal(await page.locator("#copy-status-live").innerText(), "Copied!");
+
+    const markdown = await page.evaluate(() => window.__copiedRecommendations);
+    const overall = await page.locator("#overall-score").innerText();
+    assert.match(markdown, /^# GitProfileLens recommendations for @example$/m);
+    assert.ok(markdown.includes(`| **Overall** | ${overall}/100 |`));
+    assert.match(markdown, /\[api-toolkit\]\(https:\/\/github\.com\/example\/api-toolkit\)/);
+    assert.equal(
+      markdown.match(/^\d+\. /gm).length,
+      await page.locator("#recommendation-list .recommendation-card").count()
+    );
+
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async () => { throw new Error("clipboard unavailable"); };
+    });
+    await page.locator("#copy-recommendations-button", { hasText: "Copy recommendations" }).waitFor();
+    await button.click();
+    await page.locator("#copy-recommendations-button", { hasText: "Copy failed" }).waitFor();
+  } finally {
+    await browser.close();
+  }
+});
+
 test("signed-in users can sign out from the homepage", { skip: !chromePath }, async () => {
   const browser = await chromium.launch({ executablePath: chromePath, headless: true });
   try {
