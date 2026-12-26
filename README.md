@@ -246,6 +246,32 @@ Two fields state what the response could not establish:
 
 Only normalized public fields are returned. Private repository and pull-request details are excluded. Contribution discovery is bounded to GitHub Search's first 1,000 results and may be incomplete for unusually prolific accounts or when GitHub Search indexing lags. If this supplemental lookup fails or is rate-limited, the owned-repository report remains available with `contributed_repositories: []`.
 
+### Example: interpreting repository coverage
+
+For a fictional account `example-portfolio`, suppose GitHub reports 12 public
+repositories but the response contains only 9 entries in `repositories`:
+
+```json
+{
+  "public_repositories": 9,
+  "coverage": {
+    "state": "incomplete",
+    "reported_repositories": 12,
+    "retrieved_repositories": 9
+  }
+}
+```
+
+This is a partial response: it describes the nine retrieved repositories, not
+the whole portfolio. The three missing repositories have not been assessed;
+their absence is not evidence that they have no README or no maintenance.
+
+If GitHub reports **0** and retrieves **0**, `coverage.state` is `empty`:
+the account has no public repositories to assess. If GitHub reports **12** but
+retrieves **0**, the state is `unavailable`: evidence could not be retrieved,
+so do not interpret the empty list as an empty portfolio. These are the same
+public report fields described in the [JSON report API](#json-report-api).
+
 Example contribution entry:
 
 ```json
