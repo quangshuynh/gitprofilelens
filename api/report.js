@@ -9,6 +9,7 @@ const { fetchGitHubMetadata, GitHubRequestError } = require("./github-metadata.j
 const { fetchGitHubContributions } = require("./github-contributions.js");
 
 const GITHUB_API_URL = "https://api.github.com";
+const REPORT_CACHE_CONTROL = "s-maxage=300, stale-while-revalidate=600";
 const REPOSITORIES_PER_PAGE = 100;
 // 10,000 repositories. Retrieval past this stops and is reported as incomplete.
 const MAX_REPOSITORY_PAGES = 100;
@@ -35,6 +36,18 @@ async function reportHandler(request, response) {
   }
 
   try {
+    // The browser fetches the profile, owned repositories and pins in parallel.
+    // A contribution lookup needs only public pull requests and their repositories.
+    if (request.query.only === "contributions") {
+      const contributions = await fetchContributionsGracefully(username, process.env.GITHUB_TOKEN);
+      response.setHeader("Cache-Control", REPORT_CACHE_CONTROL);
+      response.status(200).json({
+        contributed_repositories: contributions.repositories,
+        contributed_repositories_available: contributions.available,
+      });
+      return;
+    }
+
     const { data: profile } = await fetchGitHubRest(`/users/${encodeURIComponent(username)}`, process.env.GITHUB_TOKEN);
     if (!profile || typeof profile !== "object" || Array.isArray(profile)) {
       throw new GitHubRequestError("GitHub returned an invalid response.");
@@ -60,7 +73,7 @@ async function reportHandler(request, response) {
       retrieved: repositories.length,
       truncated: retrieval.truncated,
     });
-    response.setHeader("Cache-Control", "s-maxage=300, stale-while-revalidate=600");
+    response.setHeader("Cache-Control", REPORT_CACHE_CONTROL);
     response.status(200).json({
       ...createReport(username, repositories, contributions.repositories),
       contributed_repositories_available: contributions.available,

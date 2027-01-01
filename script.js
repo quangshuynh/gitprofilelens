@@ -1723,7 +1723,7 @@ function readAccountMetadata(account) {
 async function fetchContributedRepositories(username) {
   try {
     const response = await fetch(
-      `/api/report?user=${encodeURIComponent(username)}`,
+      `/api/report?user=${encodeURIComponent(username)}&only=contributions`,
       { headers: { Accept: "application/json" } }
     );
     if (!response.ok) return null;

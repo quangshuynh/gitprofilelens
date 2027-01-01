@@ -2501,7 +2501,7 @@ test("switching profiles leaves no mutation state behind", { skip: !chromePath }
     await page.route("https://api.github.com/users/second/repos**", (route) => route.fulfill({ json: [] }));
     await page.route("**/api/pinned-repositories?username=second", (route) =>
       route.fulfill({ json: { repositories: [], readmes: {} } }));
-    await page.route("**/api/report?user=second", (route) =>
+    await page.route("**/api/report?user=second&only=contributions", (route) =>
       route.fulfill({ json: { contributed_repositories: [] } }));
     await mockNetworkRequests(page, {
       example: { followers: [[]], following: [[account("bob"), account("carol")]] },
@@ -3036,7 +3036,7 @@ async function mockGithubRequests(page, repositories = [repository, secondReposi
       },
     })
   );
-  await page.route(`**/api/report?user=${login}`, (route) =>
+  await page.route(`**/api/report?user=${login}&only=contributions`, (route) =>
     route.fulfill({ json: { contributed_repositories: options.contributions || [] } })
   );
 }
@@ -3150,7 +3150,7 @@ test("an empty organization is audited as empty even without README metadata", {
     await mockGithubRequests(page, [], { profile: { type: "Organization", public_repos: 0 } });
     await page.route("**/api/pinned-repositories?username=example", (route) => route.fulfill({ status: 502, json: { error: "GitHub could not return repository metadata." } }));
     let reportRequests = 0;
-    await page.route("**/api/report?user=example", (route) => {
+    await page.route("**/api/report**", (route) => {
       reportRequests += 1;
       route.fulfill({ status: 502, json: { error: "GitHub could not generate the report." } });
     });
@@ -3187,7 +3187,7 @@ test("an organization audit is identified as an organization with its public des
       },
     }));
     let reportRequests = 0;
-    await page.route("**/api/report?user=example", (route) => {
+    await page.route("**/api/report**", (route) => {
       reportRequests += 1;
       route.fulfill({ json: { contributed_repositories: [] } });
     });
@@ -3397,7 +3397,7 @@ test("an unavailable contribution lookup is not reported as no contributions", {
     ]) {
       const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
       await mockGithubRequests(page);
-      await page.route("**/api/report?user=example", report);
+      await page.route("**/api/report?user=example&only=contributions", report);
       await page.goto(`${baseUrl}/?user=example`);
       await page.locator("#result-section").waitFor({ state: "visible" });
       await page.getByRole("tab", { name: "Repositories" }).click();
