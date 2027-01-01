@@ -229,7 +229,9 @@ GET /api/report?user=quangshuynh
 
 It returns normalized public repository metadata and never uses the signed-in browser session to add private data. The endpoint requires the server-side `GITHUB_TOKEN`.
 
-The response distinguishes repositories owned by the requested account from external contributed repositories:
+The browser fetches the profile, owned repositories and pins separately. For external contributions it requests `GET /api/report?user=USERNAME&only=contributions`. This returns just `contributed_repositories` and `contributed_repositories_available` without fetching the profile, repository pages or README metadata again. Organization audits skip this request.
+
+The full response distinguishes repositories owned by the requested account from external contributed repositories:
 
 - `repositories` contains public repositories owned by the account. `public_repositories` is always the length of this array.
 - `pinned_repositories` contains only profile pins from those owned repositories.

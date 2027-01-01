@@ -233,7 +233,7 @@ async function installDemoRoutes(page, session) {
       account: { type: "User" },
     },
   }));
-  await page.route(`**/api/report?user=${DEMO_LOGIN}`, (route) =>
+  await page.route(`**/api/report?user=${DEMO_LOGIN}&only=contributions`, (route) =>
     route.fulfill({ json: { contributed_repositories: contributions } }));
   for (const [relationship, logins] of [["followers", followers], ["following", following]]) {
     await page.route(`https://api.github.com/users/${DEMO_LOGIN}/${relationship}**`, (route) => {

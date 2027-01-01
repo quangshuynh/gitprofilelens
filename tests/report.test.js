@@ -187,6 +187,43 @@ test("report keeps external contributions separate from owned repositories, pins
   assert.deepEqual(reportWithContribution.repositories, audit.createReport("example", [transformed]).repositories);
 });
 
+test("a contribution-only lookup skips the profile, owned repositories and README queries", async () => {
+  const requests = [];
+  const fetchOwned = successfulFetch([createRepository()]);
+  const fetchImplementation = async (url) => {
+    const { pathname } = new URL(url);
+    requests.push(pathname);
+    if (pathname === "/search/issues") return jsonResponse(200, {
+      total_count: 2,
+      items: ["public", "hidden"].map((name, id) => ({
+        id, repository_url: `https://api.github.com/repos/other/${name}`,
+        pull_request: { merged_at: "2026-01-01T00:00:00Z" },
+      })),
+    });
+    if (pathname.startsWith("/repos/other/")) {
+      return jsonResponse(200, { private: pathname.endsWith("/hidden") });
+    }
+    return fetchOwned(url);
+  };
+  const full = await runHandler({ user: "example" }, fetchImplementation);
+  assert.equal(full.status, 200);
+  assert.equal(requests.length, 6);
+  requests.length = 0;
+
+  const result = await runHandler(
+    { user: "example", only: "contributions" },
+    fetchImplementation,
+    { headers: { cookie: "gpl_session=fixture" } }
+  );
+  assert.equal(result.status, 200);
+  assert.deepEqual(requests.sort(), ["/repos/other/hidden", "/repos/other/public", "/search/issues"]);
+  assert.deepEqual(result.body, {
+    contributed_repositories: full.body.contributed_repositories,
+    contributed_repositories_available: true,
+  });
+  assert.deepEqual(result.body.contributed_repositories.map((repo) => repo.full_name), ["other/public"]);
+});
+
 test("report degrades contribution discovery failures to an empty array", async () => {
   const originalConsoleError = console.error;
   const logs = [];
@@ -203,6 +240,14 @@ test("report degrades contribution discovery failures to an empty array", async 
     assert.equal(result.status, 200);
     assert.deepEqual(result.body.contributed_repositories, []);
     assert.equal(logs.length, 1);
+
+    const contributions = await runHandler({ user: "example", only: "contributions" }, fetchImplementation);
+    assert.equal(contributions.status, 200);
+    assert.deepEqual(contributions.body, {
+      contributed_repositories: [],
+      contributed_repositories_available: false,
+    });
+    assert.equal(logs.length, 2);
     assert.doesNotMatch(JSON.stringify(logs), /upstream-secret|server-secret-token|authorization/i);
   } finally {
     console.error = originalConsoleError;
